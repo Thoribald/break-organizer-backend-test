@@ -1,0 +1,21 @@
+{
+  "name": "break-organizer",
+  "version": "1.0.0",
+  "description": "Break Timer with synchronized timers for company network",
+  "main": "server-backend.js",
+  "scripts": {
+    "start": "node server-backend.js",
+    "dev": "nodemon server-backend.js"
+  },
+  "keywords": ["break", "timer", "organizer"],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^4.18.2",
+    "sqlite3": "^5.1.6",
+    "cors": "^2.8.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  }
+}

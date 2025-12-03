@@ -1,0 +1,114 @@
+╔════════════════════════════════════════════════════════════════════╗
+║  BREAK-ORGANIZER - SCHNELLANLEITUNG GITHUB + RENDER               ║
+╚════════════════════════════════════════════════════════════════════╝
+
+📖 Vollständige Anleitung: GITHUB-RENDER-ANLEITUNG.md
+
+═══════════════════════════════════════════════════════════════════
+
+SCHRITT 1: GITHUB REPOSITORY ERSTELLEN
+───────────────────────────────────────
+1. https://github.com öffnen
+2. Oben rechts: + → New repository
+3. Name: break-organizer-backend-test
+4. Public ✓
+5. KEIN README ✗
+6. Create repository
+
+═══════════════════════════════════════════════════════════════════
+
+SCHRITT 2: GIT INITIALISIEREN UND HOCHLADEN
+────────────────────────────────────────────
+Kommandozeile (CMD) öffnen und eingeben:
+
+cd "C:\Users\thori\Documents\Claude\windsurf - Kopie\break-timer"
+
+git init
+
+git config user.email "ihre.email@beispiel.de"
+git config user.name "Ihr Name"
+
+git add .
+
+git commit -m "Initial commit - Backend mit synchronisierten Timern"
+
+git remote add origin https://github.com/USERNAME/break-organizer-backend-test.git
+(USERNAME durch Ihren GitHub-Namen ersetzen!)
+
+git branch -M main
+
+git push -u origin main
+
+═══════════════════════════════════════════════════════════════════
+
+SCHRITT 3: AUF RENDER DEPLOYEN
+───────────────────────────────
+1. https://render.com öffnen
+2. Sign in with GitHub
+3. New + → Web Service (NICHT Static Site!)
+4. Repository verbinden: break-organizer-backend-test
+
+Konfiguration:
+   Name: break-organizer-backend-test
+   Branch: main
+   Runtime: Node
+   Build Command: npm install
+   Start Command: node server-backend.js
+   Instance Type: Free
+
+5. Create Web Service
+6. Warten (3-5 Minuten)
+
+═══════════════════════════════════════════════════════════════════
+
+SCHRITT 4: TESTEN
+─────────────────
+URL öffnen: https://break-organizer-backend-test.onrender.com
+
+Standard-Passwörter:
+   Support: support-123
+   Service: service-123
+   Auszubildende: azubi-123
+   Praktikanten: prakti-123
+   Master: master-123
+
+═══════════════════════════════════════════════════════════════════
+
+UPDATES DEPLOYEN
+────────────────
+git add .
+git commit -m "Beschreibung"
+git push
+
+→ Render deployt automatisch!
+
+═══════════════════════════════════════════════════════════════════
+
+WICHTIGE DATEIEN
+────────────────
+✓ .gitignore (bereits erstellt)
+✓ server-backend.js
+✓ package.json
+✓ public/index-backend.html
+✓ GITHUB-RENDER-ANLEITUNG.md (detaillierte Anleitung)
+
+═══════════════════════════════════════════════════════════════════
+
+⚠️ RENDER FREE TIER
+──────────────────
+- Server schläft nach 15 Min. Inaktivität
+- Datenbank wird bei Deployment zurückgesetzt
+- 750 Stunden/Monat kostenlos
+
+→ Für Tests perfekt!
+→ Für Produktion: IIS-Installation (siehe IIS-INSTALLATION.md)
+
+═══════════════════════════════════════════════════════════════════
+
+HILFE BEI PROBLEMEN
+───────────────────
+1. GITHUB-RENDER-ANLEITUNG.md lesen (Troubleshooting-Sektion)
+2. Render Logs prüfen
+3. Browser-Konsole prüfen (F12)
+
+═══════════════════════════════════════════════════════════════════

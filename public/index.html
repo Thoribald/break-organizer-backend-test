@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Break-Organizer - Test</title>
+    <title>Break-Organizer - Synchronized</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -66,11 +66,30 @@
             border: 1px solid #ccc;
             border-radius: 4px;
         }
+        .connection-status {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            padding: 8px 12px;
+            border-radius: 5px;
+            font-size: 0.9em;
+            font-weight: bold;
+        }
+        .connected {
+            background-color: #4CAF50;
+            color: white;
+        }
+        .disconnected {
+            background-color: #f44336;
+            color: white;
+        }
     </style>
 </head>
 <body>
+    <div id="connectionStatus" class="connection-status disconnected">● Offline</div>
+
     <h1>Break-Organizer</h1>
-    <p style="color: #666; font-size: 0.9em;">Testversion</p>
+    <p style="color: #666; font-size: 0.9em;">Synchronisierte Version</p>
 
     <h2>Abteilung wählen:</h2>
 
@@ -98,7 +117,7 @@
                 <h3>Passwörter ändern:</h3>
                 <div id="passwordChangeList"></div>
                 <button onclick="savePasswords()" style="padding: 10px 20px; margin-top: 15px; background-color: #4CAF50; color: white; border: none; border-radius: 5px; cursor: pointer;">
-                    Passwörter speichern
+                    Passwörter speichern (permanent)
                 </button>
 
                 <hr style="margin: 30px 0;">
@@ -137,6 +156,9 @@
     </div>
 
     <script>
+        // Configuration
+        const API_BASE = window.location.origin;
+
         // Base64 encode/decode functions
         function toBase64(str) {
             return btoa(unescape(encodeURIComponent(str)));
@@ -149,64 +171,121 @@
         // Master password
         const MASTER_PASSWORD = 'bWFzdGVyLTEyMw==';
 
-        // Department configuration - Test Version (reduced departments)
-        const departments = {
-            'Support': {
-                password: 'c3VwcG9ydC0xMjM=',
-                color: '#4CAF50',
-                away: false
-            },
-            'Service': {
-                password: 'c2VydmljZS0xMjM=',
-                color: '#9C27B0',
-                away: false
-            },
-            'Auszubildende': {
-                password: 'YXp1YmktMTIz',
-                color: '#FF5722',
-                away: false
-            },
-            'Praktikanten (m/w/d)': {
-                password: 'cHJha3RpLTEyMw==',
-                color: '#795548',
-                away: false
-            }
-        };
-
-        // Active timers
-        const activeTimers = {};
+        // Department configuration
+        let departments = {};
+        let activeTimers = {};
         let currentDepartment = null;
+        let isConnected = false;
 
-        // Load timers from localStorage
-        function loadTimers() {
-            try {
-                const saved = localStorage.getItem('activeTimers');
-                if (saved) {
-                    const timers = JSON.parse(saved);
-                    Object.entries(timers).forEach(([dept, timer]) => {
-                        if (timer.endTime > Date.now()) {
-                            activeTimers[dept] = timer;
-                            departments[dept].away = true;
-                        }
-                    });
-                }
-            } catch (e) {
-                console.error('Error loading timers:', e);
+        // Update connection status
+        function updateConnectionStatus(connected) {
+            isConnected = connected;
+            const statusEl = document.getElementById('connectionStatus');
+            if (connected) {
+                statusEl.className = 'connection-status connected';
+                statusEl.textContent = '● Online';
+            } else {
+                statusEl.className = 'connection-status disconnected';
+                statusEl.textContent = '● Offline';
             }
         }
 
-        // Save timers to localStorage
-        function saveTimers() {
+        // API Functions
+        async function fetchDepartments() {
             try {
-                localStorage.setItem('activeTimers', JSON.stringify(activeTimers));
-            } catch (e) {
-                console.error('Error saving timers:', e);
+                const response = await fetch(`${API_BASE}/api/departments`);
+                if (!response.ok) throw new Error('Failed to fetch departments');
+                departments = await response.json();
+                updateConnectionStatus(true);
+                return departments;
+            } catch (error) {
+                console.error('Error fetching departments:', error);
+                updateConnectionStatus(false);
+                return null;
+            }
+        }
+
+        async function fetchTimers() {
+            try {
+                const response = await fetch(`${API_BASE}/api/timers`);
+                if (!response.ok) throw new Error('Failed to fetch timers');
+                activeTimers = await response.json();
+                updateConnectionStatus(true);
+                return activeTimers;
+            } catch (error) {
+                console.error('Error fetching timers:', error);
+                updateConnectionStatus(false);
+                return null;
+            }
+        }
+
+        async function createTimer(department, startTime, endTime) {
+            try {
+                const response = await fetch(`${API_BASE}/api/timers`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ department, startTime, endTime })
+                });
+                if (!response.ok) throw new Error('Failed to create timer');
+                updateConnectionStatus(true);
+                return await response.json();
+            } catch (error) {
+                console.error('Error creating timer:', error);
+                updateConnectionStatus(false);
+                return null;
+            }
+        }
+
+        async function deleteTimer(department) {
+            try {
+                const response = await fetch(`${API_BASE}/api/timers/${encodeURIComponent(department)}`, {
+                    method: 'DELETE'
+                });
+                if (!response.ok) throw new Error('Failed to delete timer');
+                updateConnectionStatus(true);
+                return await response.json();
+            } catch (error) {
+                console.error('Error deleting timer:', error);
+                updateConnectionStatus(false);
+                return null;
+            }
+        }
+
+        async function updatePassword(department, newPassword, masterPassword) {
+            try {
+                const response = await fetch(`${API_BASE}/api/passwords/${encodeURIComponent(department)}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: newPassword, masterPassword })
+                });
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Failed to update password');
+                }
+                updateConnectionStatus(true);
+                return await response.json();
+            } catch (error) {
+                console.error('Error updating password:', error);
+                updateConnectionStatus(false);
+                throw error;
             }
         }
 
         // Initialize the page
-        function init() {
+        async function init() {
+            console.log('Initializing Break-Organizer with backend...');
+
+            // Fetch departments from backend
+            await fetchDepartments();
+
+            if (Object.keys(departments).length === 0) {
+                document.getElementById('departmentList').innerHTML =
+                    '<p style="color: red;">Fehler: Kann keine Verbindung zum Server herstellen!</p>';
+                return;
+            }
+
             const departmentList = document.getElementById('departmentList');
+            departmentList.innerHTML = '';
 
             // Create department buttons
             Object.entries(departments).forEach(([name, data]) => {
@@ -215,6 +294,7 @@
                 button.style.backgroundColor = data.color;
                 button.textContent = name;
                 button.onclick = () => showPasswordPrompt(name);
+                button.id = `btn-${name}`;
                 departmentList.appendChild(button);
             });
 
@@ -231,34 +311,40 @@
             });
 
             // Load existing timers
-            loadTimers();
+            await fetchTimers();
             updateDepartmentButtons();
 
             // Start the timer update loop
-            setInterval(updateAllTimers, 1000);
+            setInterval(async () => {
+                await fetchTimers();
+                updateAllTimers();
+            }, 1000);
 
             // Initial update
             updateAllTimers();
 
-            console.log('=== INITIALIZATION COMPLETE ===');
+            console.log('Initialization complete');
         }
 
         // Show password prompt for department
         function showPasswordPrompt(department) {
-            if (departments[department].away) return;
+            if (activeTimers[department]) return;
 
             currentDepartment = department;
             document.getElementById('modalTitle').textContent = `Passwort für ${department}`;
             document.getElementById('modalDepartment').textContent = `Bitte geben Sie das Passwort für ${department} ein:`;
-            document.getElementById('passwordInput').value = '';
-            document.getElementById('passwordError').style.display = 'none';
             document.getElementById('passwordModal').style.display = 'flex';
-            document.getElementById('passwordInput').focus();
+            document.getElementById('passwordError').style.display = 'none';
+
+            const input = document.getElementById('passwordInput');
+            input.value = '';
+            setTimeout(() => input.focus(), 100);
         }
 
-        // Close the password modal
+        // Close password modal
         function closeModal() {
             document.getElementById('passwordModal').style.display = 'none';
+            document.getElementById('passwordInput').value = '';
             currentDepartment = null;
         }
 
@@ -267,14 +353,11 @@
             const passwordInput = document.getElementById('passwordInput');
             const errorElement = document.getElementById('passwordError');
 
-            console.log(`Checking password for: ${currentDepartment}`);
-
             if (!currentDepartment) {
                 console.error('No department selected!');
                 return;
             }
 
-            // Convert entered password to Base64 and compare
             const enteredPasswordBase64 = toBase64(passwordInput.value);
             if (enteredPasswordBase64 === departments[currentDepartment].password) {
                 const dept = currentDepartment;
@@ -288,41 +371,30 @@
         }
 
         // Start the timer for a department
-        function startTimer(department) {
-            console.log(`=== START TIMER CALLED FOR ${department} ===`);
+        async function startTimer(department) {
+            console.log(`Starting timer for ${department}`);
 
-            if (departments[department].away) {
-                console.log(`${department} is already away, ignoring`);
+            if (activeTimers[department]) {
+                console.log(`${department} already has active timer`);
                 return;
             }
 
-            // Mark department as away
-            departments[department].away = true;
-            updateDepartmentButtons();
-
             // Set the end time (10 minutes from now)
-            const endTime = Date.now() + (10 * 60 * 1000);
             const startTime = Date.now();
+            const endTime = startTime + (10 * 60 * 1000);
 
-            console.log(`Start time: ${new Date(startTime).toLocaleTimeString()}`);
-            console.log(`End time: ${new Date(endTime).toLocaleTimeString()}`);
-            console.log(`Duration: 10 minutes`);
+            // Send to backend
+            const result = await createTimer(department, startTime, endTime);
 
-            // Save the timer
-            activeTimers[department] = {
-                endTime: endTime,
-                startTime: startTime
-            };
-
-            console.log(`Active timers now:`, Object.keys(activeTimers));
-
-            // Save to localStorage
-            saveTimers();
-
-            // Update display immediately
-            updateAllTimers();
-
-            console.log(`=== TIMER STARTED SUCCESSFULLY ===`);
+            if (result) {
+                // Refresh timers from backend
+                await fetchTimers();
+                updateDepartmentButtons();
+                updateAllTimers();
+                console.log('Timer started successfully');
+            } else {
+                alert('Fehler beim Starten des Timers. Bitte versuchen Sie es erneut.');
+            }
         }
 
         // Update all active timers
@@ -331,22 +403,13 @@
             let hasActiveTimers = false;
             const container = document.getElementById('activeTimers');
 
-            if (!container) {
-                console.error('Container element not found!');
-                return;
-            }
+            if (!container) return;
 
-            // Clear the container but keep the heading
             container.innerHTML = '<h3>Aktive Pausen:</h3>';
 
             // Check each active timer
-            const timersToRemove = [];
             for (const [department, timer] of Object.entries(activeTimers)) {
-                if (!timer || !timer.endTime) {
-                    console.error(`Invalid timer for ${department}:`, timer);
-                    timersToRemove.push(department);
-                    continue;
-                }
+                if (!timer || !timer.endTime) continue;
 
                 const remaining = Math.max(0, Math.ceil((timer.endTime - now) / 1000));
 
@@ -365,39 +428,26 @@
                         <br><span style="font-size: 2em; font-family: 'Courier New', monospace;">${timeString}</span>
                     `;
                     container.appendChild(timerElement);
-                } else {
-                    // Timer has finished
-                    console.log(`Timer finished for ${department}`);
-                    timersToRemove.push(department);
-                    departments[department].away = false;
-                    updateDepartmentButtons();
-                    playAlertSound();
                 }
-            }
-
-            // Remove finished timers
-            timersToRemove.forEach(dept => {
-                delete activeTimers[dept];
-            });
-
-            if (timersToRemove.length > 0) {
-                saveTimers();
             }
 
             if (!hasActiveTimers) {
                 container.innerHTML += '<p>Keine aktiven Pausen</p>';
             }
+
+            updateDepartmentButtons();
         }
 
         // Update department buttons based on their status
         function updateDepartmentButtons() {
-            const buttons = document.querySelectorAll('.department-btn');
-            buttons.forEach(button => {
-                const department = button.textContent.replace(' (Abwesend)', '');
-                if (departments[department]?.away) {
+            Object.keys(departments).forEach(department => {
+                const button = document.getElementById(`btn-${department}`);
+                if (!button) return;
+
+                if (activeTimers[department]) {
                     button.disabled = true;
-                    button.style.opacity = '0.6';
-                    button.textContent = `${department} (Abwesend)`;
+                    button.style.opacity = '0.5';
+                    button.textContent = `${department} (in Pause)`;
                 } else {
                     button.disabled = false;
                     button.style.opacity = '1';
@@ -408,11 +458,9 @@
 
         // Play alert sound
         function playAlertSound() {
-            // Simple browser beep
             const fallbackAudio = new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU' + 'A'.repeat(1000));
             fallbackAudio.play().catch(e => console.log('Audio playback failed:', e));
 
-            // Show browser notification if permitted
             if (Notification.permission === 'granted') {
                 new Notification('Pause beendet!', {
                     body: 'Die Pause ist vorbei. Bitte wieder an die Arbeit!'
@@ -464,7 +512,6 @@
                 container.appendChild(div);
             });
 
-            // Load active timers list
             loadActiveTimersList();
         }
 
@@ -508,38 +555,46 @@
             });
         }
 
-        function cancelTimer(departmentName) {
+        async function cancelTimer(departmentName) {
             if (confirm(`Timer für ${departmentName} wirklich abbrechen?`)) {
-                delete activeTimers[departmentName];
-                departments[departmentName].away = false;
-                saveTimers();
-                updateDepartmentButtons();
-                updateAllTimers();
-                loadActiveTimersList();
-                console.log(`Timer for ${departmentName} cancelled by admin`);
+                const result = await deleteTimer(departmentName);
+                if (result) {
+                    await fetchTimers();
+                    updateDepartmentButtons();
+                    updateAllTimers();
+                    loadActiveTimersList();
+                    console.log(`Timer for ${departmentName} cancelled by admin`);
+                } else {
+                    alert('Fehler beim Abbrechen des Timers.');
+                }
             }
         }
 
-        function savePasswords() {
-            let changesMade = false;
+        async function savePasswords() {
+            let successCount = 0;
+            let errorCount = 0;
 
-            Object.keys(departments).forEach(name => {
+            for (const name of Object.keys(departments)) {
                 const input = document.getElementById(`pwd_${name}`);
                 if (input) {
                     const newPasswordBase64 = toBase64(input.value);
                     if (newPasswordBase64 !== departments[name].password) {
-                        departments[name].password = newPasswordBase64;
-                        changesMade = true;
+                        try {
+                            await updatePassword(name, newPasswordBase64, MASTER_PASSWORD);
+                            departments[name].password = newPasswordBase64;
+                            successCount++;
+                        } catch (error) {
+                            errorCount++;
+                            console.error(`Failed to update password for ${name}:`, error);
+                        }
                     }
                 }
-            });
+            }
 
-            if (changesMade) {
-                alert('Passwörter wurden erfolgreich aktualisiert!\n\nHINWEIS: Die Änderungen sind nur für diese Browser-Sitzung gültig.');
-                console.log('Updated passwords (Base64):');
-                Object.entries(departments).forEach(([name, data]) => {
-                    console.log(`${name}: ${data.password} (decoded: ${fromBase64(data.password)})`);
-                });
+            if (successCount > 0) {
+                alert(`${successCount} Passwort(er) erfolgreich geändert!\n\nDie Änderungen sind permanent und für alle Benutzer gültig.`);
+            } else if (errorCount > 0) {
+                alert(`Fehler beim Ändern von ${errorCount} Passwort(ern).`);
             } else {
                 alert('Keine Änderungen vorgenommen.');
             }
@@ -549,11 +604,14 @@
 
         // Handle Enter key in master password input
         document.addEventListener('DOMContentLoaded', function() {
-            document.getElementById('masterPasswordInput').addEventListener('keypress', function(e) {
-                if (e.key === 'Enter') {
-                    checkMasterPassword();
-                }
-            });
+            const masterInput = document.getElementById('masterPasswordInput');
+            if (masterInput) {
+                masterInput.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        checkMasterPassword();
+                    }
+                });
+            }
         });
 
         // Initialize the page when loaded

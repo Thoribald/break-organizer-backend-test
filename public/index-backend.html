@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Break-Organizer - Synchronized</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            text-align: center;
+            background-color: #D6D6D6;
+        }
+        .timer {
+            font-size: 4em;
+            margin: 20px 0;
+            font-family: 'Courier New', monospace;
+            color: #333;
+        }
+        .department-btn {
+            display: block;
+            width: 80%;
+            max-width: 400px;
+            margin: 15px auto;
+            padding: 15px;
+            font-size: 1.2em;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            color: white;
+            font-weight: bold;
+            transition: all 0.2s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .department-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+        .department-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
+        }
+        .status {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 5px;
+            background-color: #f5f5f5;
+        }
+        .active-timers {
+            margin: 20px 0;
+            text-align: left;
+        }
+        .timer-item {
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 5px;
+            background-color: #f5f5f5;
+        }
+        .password-input {
+            margin: 10px 0;
+            padding: 8px;
+            width: 200px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        .connection-status {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            padding: 8px 12px;
+            border-radius: 5px;
+            font-size: 0.9em;
+            font-weight: bold;
+        }
+        .connected {
+            background-color: #4CAF50;
+            color: white;
+        }
+        .disconnected {
+            background-color: #f44336;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div id="connectionStatus" class="connection-status disconnected">● Offline</div>
+
+    <h1>Break-Organizer</h1>
+    <p style="color: #666; font-size: 0.9em;">Synchronisierte Version</p>
+
+    <h2>Abteilung wählen:</h2>
+
+    <div id="departmentList">
+        <!-- Department buttons will be added here by JavaScript -->
+    </div>
+
+    <div class="active-timers" id="activeTimers">
+        <h3>Aktive Pausen:</h3>
+        <p>Keine aktiven Pausen</p>
+    </div>
+
+    <!-- Admin Button -->
+    <div style="margin-top: 30px;">
+        <button onclick="showAdminPanel()" style="padding: 10px 20px; background-color: #607D8B; color: white; border: none; border-radius: 5px; cursor: pointer;">
+            ⚙️ Admin-Bereich
+        </button>
+    </div>
+
+    <!-- Admin Modal -->
+    <div id="adminModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; overflow-y: auto;">
+        <div style="background: white; padding: 20px; border-radius: 8px; width: 90%; max-width: 600px; max-height: 80vh; overflow-y: auto; margin: 50px auto;">
+            <h2>Admin-Bereich</h2>
+            <div id="adminContent" style="display: none;">
+                <h3>Passwörter ändern:</h3>
+                <div id="passwordChangeList"></div>
+                <button onclick="savePasswords()" style="padding: 10px 20px; margin-top: 15px; background-color: #4CAF50; color: white; border: none; border-radius: 5px; cursor: pointer;">
+                    Passwörter speichern (permanent)
+                </button>
+
+                <hr style="margin: 30px 0;">
+
+                <h3>Aktive Timer abbrechen:</h3>
+                <div id="activeTimersList"></div>
+
+                <button onclick="closeAdminPanel()" style="padding: 10px 20px; margin-top: 15px; background-color: #f44336; color: white; border: none; border-radius: 5px; cursor: pointer;">
+                    Schließen
+                </button>
+            </div>
+            <div id="adminLogin">
+                <p>Master-Passwort eingeben:</p>
+                <input type="password" id="masterPasswordInput" style="padding: 8px; width: 80%; border: 1px solid #ccc; border-radius: 4px;">
+                <div style="margin-top: 15px;">
+                    <button onclick="checkMasterPassword()" style="padding: 8px 15px; margin-right: 10px;">OK</button>
+                    <button onclick="closeAdminPanel()" style="padding: 8px 15px;">Abbrechen</button>
+                </div>
+                <p id="masterPasswordError" style="color: red; margin-top: 10px; display: none;">Falsches Master-Passwort!</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Password Modal -->
+    <div id="passwordModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center;">
+        <div style="background: white; padding: 20px; border-radius: 8px; width: 300px;">
+            <h3 id="modalTitle">Passwort eingeben</h3>
+            <p id="modalDepartment"></p>
+            <input type="password" id="passwordInput" class="password-input" placeholder="Passwort">
+            <div style="margin-top: 15px;">
+                <button onclick="checkPassword()" style="padding: 8px 15px; margin-right: 10px;">OK</button>
+                <button onclick="closeModal()" style="padding: 8px 15px;">Abbrechen</button>
+            </div>
+            <p id="passwordError" style="color: red; margin-top: 10px; display: none;">Falsches Passwort!</p>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const API_BASE = window.location.origin;
+
+        // Base64 encode/decode functions
+        function toBase64(str) {
+            return btoa(unescape(encodeURIComponent(str)));
+        }
+
+        function fromBase64(str) {
+            return decodeURIComponent(escape(atob(str)));
+        }
+
+        // Master password
+        const MASTER_PASSWORD = 'bWFzdGVyLTEyMw==';
+
+        // Department configuration
+        let departments = {};
+        let activeTimers = {};
+        let currentDepartment = null;
+        let isConnected = false;
+
+        // Update connection status
+        function updateConnectionStatus(connected) {
+            isConnected = connected;
+            const statusEl = document.getElementById('connectionStatus');
+            if (connected) {
+                statusEl.className = 'connection-status connected';
+                statusEl.textContent = '● Online';
+            } else {
+                statusEl.className = 'connection-status disconnected';
+                statusEl.textContent = '● Offline';
+            }
+        }
+
+        // API Functions
+        async function fetchDepartments() {
+            try {
+                const response = await fetch(`${API_BASE}/api/departments`);
+                if (!response.ok) throw new Error('Failed to fetch departments');
+                departments = await response.json();
+                updateConnectionStatus(true);
+                return departments;
+            } catch (error) {
+                console.error('Error fetching departments:', error);
+                updateConnectionStatus(false);
+                return null;
+            }
+        }
+
+        async function fetchTimers() {
+            try {
+                const response = await fetch(`${API_BASE}/api/timers`);
+                if (!response.ok) throw new Error('Failed to fetch timers');
+                activeTimers = await response.json();
+                updateConnectionStatus(true);
+                return activeTimers;
+            } catch (error) {
+                console.error('Error fetching timers:', error);
+                updateConnectionStatus(false);
+                return null;
+            }
+        }
+
+        async function createTimer(department, startTime, endTime) {
+            try {
+                const response = await fetch(`${API_BASE}/api/timers`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ department, startTime, endTime })
+                });
+                if (!response.ok) throw new Error('Failed to create timer');
+                updateConnectionStatus(true);
+                return await response.json();
+            } catch (error) {
+                console.error('Error creating timer:', error);
+                updateConnectionStatus(false);
+                return null;
+            }
+        }
+
+        async function deleteTimer(department) {
+            try {
+                const response = await fetch(`${API_BASE}/api/timers/${encodeURIComponent(department)}`, {
+                    method: 'DELETE'
+                });
+                if (!response.ok) throw new Error('Failed to delete timer');
+                updateConnectionStatus(true);
+                return await response.json();
+            } catch (error) {
+                console.error('Error deleting timer:', error);
+                updateConnectionStatus(false);
+                return null;
+            }
+        }
+
+        async function updatePassword(department, newPassword, masterPassword) {
+            try {
+                const response = await fetch(`${API_BASE}/api/passwords/${encodeURIComponent(department)}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: newPassword, masterPassword })
+                });
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Failed to update password');
+                }
+                updateConnectionStatus(true);
+                return await response.json();
+            } catch (error) {
+                console.error('Error updating password:', error);
+                updateConnectionStatus(false);
+                throw error;
+            }
+        }
+
+        // Initialize the page
+        async function init() {
+            console.log('Initializing Break-Organizer with backend...');
+
+            // Fetch departments from backend
+            await fetchDepartments();
+
+            if (Object.keys(departments).length === 0) {
+                document.getElementById('departmentList').innerHTML =
+                    '<p style="color: red;">Fehler: Kann keine Verbindung zum Server herstellen!</p>';
+                return;
+            }
+
+            const departmentList = document.getElementById('departmentList');
+            departmentList.innerHTML = '';
+
+            // Create department buttons
+            Object.entries(departments).forEach(([name, data]) => {
+                const button = document.createElement('button');
+                button.className = 'department-btn';
+                button.style.backgroundColor = data.color;
+                button.textContent = name;
+                button.onclick = () => showPasswordPrompt(name);
+                button.id = `btn-${name}`;
+                departmentList.appendChild(button);
+            });
+
+            // Request notification permission
+            if ('Notification' in window && Notification.permission === 'default') {
+                Notification.requestPermission();
+            }
+
+            // Handle Enter key in password input
+            document.getElementById('passwordInput').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    checkPassword();
+                }
+            });
+
+            // Load existing timers
+            await fetchTimers();
+            updateDepartmentButtons();
+
+            // Start the timer update loop
+            setInterval(async () => {
+                await fetchTimers();
+                updateAllTimers();
+            }, 1000);
+
+            // Initial update
+            updateAllTimers();
+
+            console.log('Initialization complete');
+        }
+
+        // Show password prompt for department
+        function showPasswordPrompt(department) {
+            if (activeTimers[department]) return;
+
+            currentDepartment = department;
+            document.getElementById('modalTitle').textContent = `Passwort für ${department}`;
+            document.getElementById('modalDepartment').textContent = `Bitte geben Sie das Passwort für ${department} ein:`;
+            document.getElementById('passwordModal').style.display = 'flex';
+            document.getElementById('passwordError').style.display = 'none';
+
+            const input = document.getElementById('passwordInput');
+            input.value = '';
+            setTimeout(() => input.focus(), 100);
+        }
+
+        // Close password modal
+        function closeModal() {
+            document.getElementById('passwordModal').style.display = 'none';
+            document.getElementById('passwordInput').value = '';
+            currentDepartment = null;
+        }
+
+        // Check the entered password
+        function checkPassword() {
+            const passwordInput = document.getElementById('passwordInput');
+            const errorElement = document.getElementById('passwordError');
+
+            if (!currentDepartment) {
+                console.error('No department selected!');
+                return;
+            }
+
+            const enteredPasswordBase64 = toBase64(passwordInput.value);
+            if (enteredPasswordBase64 === departments[currentDepartment].password) {
+                const dept = currentDepartment;
+                closeModal();
+                startTimer(dept);
+            } else {
+                errorElement.style.display = 'block';
+                passwordInput.value = '';
+                passwordInput.focus();
+            }
+        }
+
+        // Start the timer for a department
+        async function startTimer(department) {
+            console.log(`Starting timer for ${department}`);
+
+            if (activeTimers[department]) {
+                console.log(`${department} already has active timer`);
+                return;
+            }
+
+            // Set the end time (10 minutes from now)
+            const startTime = Date.now();
+            const endTime = startTime + (10 * 60 * 1000);
+
+            // Send to backend
+            const result = await createTimer(department, startTime, endTime);
+
+            if (result) {
+                // Refresh timers from backend
+                await fetchTimers();
+                updateDepartmentButtons();
+                updateAllTimers();
+                console.log('Timer started successfully');
+            } else {
+                alert('Fehler beim Starten des Timers. Bitte versuchen Sie es erneut.');
+            }
+        }
+
+        // Update all active timers
+        function updateAllTimers() {
+            const now = Date.now();
+            let hasActiveTimers = false;
+            const container = document.getElementById('activeTimers');
+
+            if (!container) return;
+
+            container.innerHTML = '<h3>Aktive Pausen:</h3>';
+
+            // Check each active timer
+            for (const [department, timer] of Object.entries(activeTimers)) {
+                if (!timer || !timer.endTime) continue;
+
+                const remaining = Math.max(0, Math.ceil((timer.endTime - now) / 1000));
+
+                if (remaining > 0) {
+                    hasActiveTimers = true;
+                    const minutes = Math.floor(remaining / 60);
+                    const seconds = remaining % 60;
+                    const timeString = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+                    const timerElement = document.createElement('div');
+                    timerElement.className = 'timer-item';
+                    timerElement.style.borderLeft = `5px solid ${departments[department].color}`;
+                    timerElement.innerHTML = `
+                        <strong>${department}</strong>: Noch ${minutes} Minute${minutes !== 1 ? 'n' : ''} und
+                        ${seconds} Sekunde${seconds !== 1 ? 'n' : ''} (bis ${new Date(timer.endTime).toLocaleTimeString()})
+                        <br><span style="font-size: 2em; font-family: 'Courier New', monospace;">${timeString}</span>
+                    `;
+                    container.appendChild(timerElement);
+                }
+            }
+
+            if (!hasActiveTimers) {
+                container.innerHTML += '<p>Keine aktiven Pausen</p>';
+            }
+
+            updateDepartmentButtons();
+        }
+
+        // Update department buttons based on their status
+        function updateDepartmentButtons() {
+            Object.keys(departments).forEach(department => {
+                const button = document.getElementById(`btn-${department}`);
+                if (!button) return;
+
+                if (activeTimers[department]) {
+                    button.disabled = true;
+                    button.style.opacity = '0.5';
+                    button.textContent = `${department} (in Pause)`;
+                } else {
+                    button.disabled = false;
+                    button.style.opacity = '1';
+                    button.textContent = department;
+                }
+            });
+        }
+
+        // Play alert sound
+        function playAlertSound() {
+            const fallbackAudio = new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU' + 'A'.repeat(1000));
+            fallbackAudio.play().catch(e => console.log('Audio playback failed:', e));
+
+            if (Notification.permission === 'granted') {
+                new Notification('Pause beendet!', {
+                    body: 'Die Pause ist vorbei. Bitte wieder an die Arbeit!'
+                });
+            }
+        }
+
+        // Admin Panel Functions
+        function showAdminPanel() {
+            document.getElementById('adminModal').style.display = 'flex';
+            document.getElementById('adminLogin').style.display = 'block';
+            document.getElementById('adminContent').style.display = 'none';
+            document.getElementById('masterPasswordInput').value = '';
+            document.getElementById('masterPasswordError').style.display = 'none';
+            document.getElementById('masterPasswordInput').focus();
+        }
+
+        function closeAdminPanel() {
+            document.getElementById('adminModal').style.display = 'none';
+        }
+
+        function checkMasterPassword() {
+            const masterInput = document.getElementById('masterPasswordInput');
+            const errorElement = document.getElementById('masterPasswordError');
+
+            if (toBase64(masterInput.value) === MASTER_PASSWORD) {
+                document.getElementById('adminLogin').style.display = 'none';
+                document.getElementById('adminContent').style.display = 'block';
+                loadPasswordChangeForm();
+            } else {
+                errorElement.style.display = 'block';
+                masterInput.value = '';
+                masterInput.focus();
+            }
+        }
+
+        function loadPasswordChangeForm() {
+            const container = document.getElementById('passwordChangeList');
+            container.innerHTML = '';
+
+            Object.entries(departments).forEach(([name, data]) => {
+                const div = document.createElement('div');
+                div.style.marginBottom = '15px';
+                div.innerHTML = `
+                    <label style="display: block; margin-bottom: 5px;"><strong>${name}:</strong></label>
+                    <input type="text" id="pwd_${name}" value="${fromBase64(data.password)}"
+                           style="padding: 8px; width: 80%; border: 1px solid #ccc; border-radius: 4px;">
+                `;
+                container.appendChild(div);
+            });
+
+            loadActiveTimersList();
+        }
+
+        function loadActiveTimersList() {
+            const container = document.getElementById('activeTimersList');
+            container.innerHTML = '';
+
+            const activeTimerCount = Object.keys(activeTimers).length;
+
+            if (activeTimerCount === 0) {
+                container.innerHTML = '<p style="color: #666;">Keine aktiven Timer</p>';
+                return;
+            }
+
+            Object.entries(activeTimers).forEach(([name, timer]) => {
+                const remaining = Math.max(0, Math.ceil((timer.endTime - Date.now()) / 1000));
+                const minutes = Math.floor(remaining / 60);
+                const seconds = remaining % 60;
+
+                const div = document.createElement('div');
+                div.style.marginBottom = '10px';
+                div.style.padding = '10px';
+                div.style.backgroundColor = '#f5f5f5';
+                div.style.borderRadius = '5px';
+                div.style.borderLeft = `5px solid ${departments[name].color}`;
+                div.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <strong>${name}</strong><br>
+                            <span style="font-size: 0.9em; color: #666;">
+                                Verbleibend: ${minutes}:${seconds.toString().padStart(2, '0')}
+                            </span>
+                        </div>
+                        <button onclick="cancelTimer('${name}')"
+                                style="padding: 8px 15px; background-color: #f44336; color: white; border: none; border-radius: 5px; cursor: pointer;">
+                            Abbrechen
+                        </button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        async function cancelTimer(departmentName) {
+            if (confirm(`Timer für ${departmentName} wirklich abbrechen?`)) {
+                const result = await deleteTimer(departmentName);
+                if (result) {
+                    await fetchTimers();
+                    updateDepartmentButtons();
+                    updateAllTimers();
+                    loadActiveTimersList();
+                    console.log(`Timer for ${departmentName} cancelled by admin`);
+                } else {
+                    alert('Fehler beim Abbrechen des Timers.');
+                }
+            }
+        }
+
+        async function savePasswords() {
+            let successCount = 0;
+            let errorCount = 0;
+
+            for (const name of Object.keys(departments)) {
+                const input = document.getElementById(`pwd_${name}`);
+                if (input) {
+                    const newPasswordBase64 = toBase64(input.value);
+                    if (newPasswordBase64 !== departments[name].password) {
+                        try {
+                            await updatePassword(name, newPasswordBase64, MASTER_PASSWORD);
+                            departments[name].password = newPasswordBase64;
+                            successCount++;
+                        } catch (error) {
+                            errorCount++;
+                            console.error(`Failed to update password for ${name}:`, error);
+                        }
+                    }
+                }
+            }
+
+            if (successCount > 0) {
+                alert(`${successCount} Passwort(er) erfolgreich geändert!\n\nDie Änderungen sind permanent und für alle Benutzer gültig.`);
+            } else if (errorCount > 0) {
+                alert(`Fehler beim Ändern von ${errorCount} Passwort(ern).`);
+            } else {
+                alert('Keine Änderungen vorgenommen.');
+            }
+
+            closeAdminPanel();
+        }
+
+        // Handle Enter key in master password input
+        document.addEventListener('DOMContentLoaded', function() {
+            const masterInput = document.getElementById('masterPasswordInput');
+            if (masterInput) {
+                masterInput.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        checkMasterPassword();
+                    }
+                });
+            }
+        });
+
+        // Initialize the page when loaded
+        window.onload = init;
+    </script>
+</body>
+</html>
